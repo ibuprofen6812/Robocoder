@@ -1,7 +1,6 @@
 import machine
 from machine import Pin 
 import time
-from servo import Servo
 
 #------------------------setup-----------------------------
 #Left motor
@@ -47,4 +46,3 @@ while True:
     RB.duty_u16(0)
     time.sleep_ms(500)
 
-hi
