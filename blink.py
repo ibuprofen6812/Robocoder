@@ -1,9 +1,13 @@
 import machine
 from machine import Pin, PWM
 import time
-from servo import Servo
-
-
+from servo import Servo #ignore error
+#initialise sensors
+S1 = Pin(13, Pin.IN, Pin.PULL_DOWN)
+S2 = Pin(12, Pin.IN, Pin.PULL_DOWN)
+S3 = Pin(11, Pin.IN, Pin.PULL_DOWN)
+S4 = Pin(10, Pin.IN, Pin.PULL_DOWN)
+S5 = Pin(9, Pin.IN, Pin.PULL_DOWN)
 
 #------------------------setup-----------------------------
 #Left motor
@@ -24,14 +28,14 @@ SERVO = Servo(pin_id=4)
 BASE_SPEED = 40000
 SLOW_SPEED = 25000
 TURN_SPEED = 35000
-def MoveLeft(speed):
+def left(speed):
     if speed >= 0:
         LF.duty_u16(0)
         LB.duty_u16(speed)
     else:
         LF.duty_u16(-speed)
         LB.duty_u16(0)
-def MoveRight(speed):
+def right(speed):
     if speed >= 0:
         RF.duty_u16(0)
         RB.duty_u16(speed)
@@ -39,8 +43,8 @@ def MoveRight(speed):
         RF.duty_u16(-speed)
         RB.duty_u16(0)
 def MoveMotors(left, right):
-    MoveLeft(left)
-    MoveRight(right)
+    left(left)
+    right(right)
 def Forward():
     MoveMotors(BASE_SPEED, BASE_SPEED)
 def stop():
@@ -51,13 +55,17 @@ def stop():
 def reverse():
     MoveMotors(-BASE_SPEED, -BASE_SPEED)
 
-#------------------------main loop-------------------------
-# Drive forward with the servo at 0 for 0.5 s,
-# then stop with the servo at 180 for 0.5 s, and repeat.
-while True:
-    reverse()
-    SERVO.write(0)
-    time.sleep_ms(500)
-    stop()
-    SERVO.write(180)
-    time.sleep_ms(500)
+
+
+while True: 
+    s = (S1.value(), S2.value(), S3.value(), S4.value(), S5.value()) #check the sequence
+    if s in ((0,0,1,0,0),(0,1,1,1,0)):
+        Forward()
+    elif s in ((0,1,1,0,0), (1,1,1,0,0), (1,1,0,0,0), (0,1,0,0,0), (1,0,0,0,0)):
+        Servo.write(90) #check if it is clock/anticlock
+    elif s in ((0,0,1,1,0), (0,0,1,1,1), (0,0,0,1,1), (0,0,0,1,0), (0,0,0,0,1)):
+        right(TURN_SPEED)
+        Servo.write(-90) #check if it is clock/anticlock
+    else: 
+        stop() 
+    
