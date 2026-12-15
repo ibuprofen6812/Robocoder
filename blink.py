@@ -47,3 +47,4 @@ while True:
     RB.duty_u16(0)
     time.sleep_ms(500)
 
+test
