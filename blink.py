@@ -36,7 +36,7 @@ def MoveMotors(left, right):
     MoveRight(right)
 def Forward():
     MoveMotors(BASE_SPEED, BASE_SPEED)
-
+#------Test code------------------
 while True:
     Forward()
     time.sleep_ms(500)
@@ -45,4 +45,5 @@ while True:
     RF.duty_u16(0)
     RB.duty_u16(0)
     time.sleep_ms(500)
+
 
