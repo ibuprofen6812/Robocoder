@@ -61,11 +61,10 @@ while True:
     s = (S1.value(), S2.value(), S3.value(), S4.value(), S5.value()) #check the sequence
     if s in ((0,0,1,0,0),(0,1,1,1,0)):
         Forward()
-    elif s in ((0,1,1,0,0), (1,1,1,0,0), (1,1,0,0,0), (0,1,0,0,0), (1,0,0,0,0)):
-        Servo.write(90) #check if it is clock/anticlock
+    elif s in ((0,1,1,0,0), (1,1,1,,0), (1,1,0,0,0), (0,1,0,0,0), (1,0,0,0,0)):
+       left(TURN_SPEED) #check if it is clock/anticlock
     elif s in ((0,0,1,1,0), (0,0,1,1,1), (0,0,0,1,1), (0,0,0,1,0), (0,0,0,0,1)):
-        right(TURN_SPEED)
-        Servo.write(-90) #check if it is clock/anticlock
+        right(TURN_SPEED) #check if it is clock/anticlock
     else: 
         stop() 
     
