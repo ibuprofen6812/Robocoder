@@ -55,7 +55,7 @@ def reverse():
 # Drive forward with the servo at 0 for 0.5 s,
 # then stop with the servo at 180 for 0.5 s, and repeat.
 while True:
-    Forward()
+    reverse()
     SERVO.write(0)
     time.sleep_ms(500)
     stop()
