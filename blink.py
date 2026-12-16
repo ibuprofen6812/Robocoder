@@ -28,23 +28,23 @@ SERVO = Servo(pin_id=4)
 BASE_SPEED = 40000
 SLOW_SPEED = 25000
 TURN_SPEED = 35000
-def left(speed):
+def right(speed):
     if speed >= 0:
         LF.duty_u16(0)
         LB.duty_u16(speed)
     else:
         LF.duty_u16(-speed)
         LB.duty_u16(0)
-def right(speed):
+def left(speed):
     if speed >= 0:
         RF.duty_u16(0)
         RB.duty_u16(speed)
     else:
         RF.duty_u16(-speed)
         RB.duty_u16(0)
-def MoveMotors(left, right):
-    left(left)
-    right(right)
+def MoveMotors(left_speed, right_speed):
+    left(left_speed)
+    right(right_speed)
 def Forward():
     MoveMotors(BASE_SPEED, BASE_SPEED)
 def stop():
@@ -55,16 +55,34 @@ def stop():
 def reverse():
     MoveMotors(-BASE_SPEED, -BASE_SPEED)
 
-
+# left() drives the right wheels, right() drives the left wheels
+def soft_left():
+    left(BASE_SPEED)
+    right(SLOW_SPEED)
+def hard_left():
+    left(TURN_SPEED)
+    right(-TURN_SPEED)
+def soft_right():
+    right(BASE_SPEED)
+    left(SLOW_SPEED)
+def hard_right():
+    right(TURN_SPEED)
+    left(-TURN_SPEED)
 
 while True: 
-    s = (S1.value(), S2.value(), S3.value(), S4.value(), S5.value()) #check the sequence
-    if s in ((0,0,1,0,0),(0,1,1,1,0)):
+    s = (S1.value(),S2.value(),S3.value(),S4.value(),S5.value()) #check the sequence
+    if s in ((1,1,0,1,1),(1,0,0,0,1),(0,0,1,0,0),(0,1,0,1,0),(0,1,1,1,0),(1,0,1,0,1)):
         Forward()
-    elif s in ((0,1,1,0,0), (1,1,1,,0), (1,1,0,0,0), (0,1,0,0,0), (1,0,0,0,0)):
-       left(TURN_SPEED) #check if it is clock/anticlock
-    elif s in ((0,0,1,1,0), (0,0,1,1,1), (0,0,0,1,1), (0,0,0,1,0), (0,0,0,0,1)):
-        right(TURN_SPEED) #check if it is clock/anticlock
-    else: 
-        stop() 
-    
+    elif s in ((1,0,1,1,1),(1,0,0,1,1)):
+        soft_left()
+    elif s in ((0,1,1,1,1),(0,0,1,1,1),(0,0,0,1,1),(0,0,0,0,1),(0,0,0,1,0),(0,0,1,1,0),(0,0,1,0,1),(0,1,0,0,1),(0,1,0,1,1),(0,1,1,0,1)):
+        hard_left()
+    elif s in ((1,1,1,0,1),(1,1,0,0,1)):
+        soft_right()
+    elif s in ((1,1,1,1,0),(1,1,1,0,0),(1,1,0,0,0),(1,0,0,0,0),(0,1,0,0,0),(0,1,1,0,0),(1,0,1,0,0),(1,0,0,1,0),(1,1,0,1,0),(1,0,1,1,0)):
+        hard_right()
+    elif s == (0,0,0,0,0): 
+        stop()
+        time.sleep(1) 
+    else:
+        stop()
