@@ -1,0 +1,192 @@
+import machine
+from machine import Pin, PWM
+import time
+from servo import Servo  # ignore error
+
+# =================== TUNING (change these) ===================
+TOP_SPEED    = 62000   # base duty when the line is centred (max 65535)
+CORNER_SPEED = 30000   # base duty when the line is at the edge / lost
+Kp           = 14000   # steering strength
+Kd           = 500     # damping (stops weaving). 0 = off
+RATE_DECAY   = 0.97    # how fast the damping term fades between sensor changes
+LOST_ERROR   = 3.0     # steering when all sensors see white (beyond the outer sensor)
+ALLOW_REVERSE = True   # inner wheel may spin backwards in sharp corners
+LOOP_US      = 1000    # fixed 1 kHz control loop
+
+JUNCTIONS    = 4       # crossbars between start and finish (J1-J4)
+FINISH_HOLD_MS = 80    # all-black this long = finish bar, even if a junction was missed
+DEBOUNCE_MS  = 20      # all-black must be gone this long before it counts as a new bar
+STOP_ENABLED = True
+# =============================================================
+
+MAX = 65535
+
+# Sensors, left to right. 0 = sees black.
+SENS = (Pin(13, Pin.IN, Pin.PULL_DOWN),
+        Pin(12, Pin.IN, Pin.PULL_DOWN),
+        Pin(11, Pin.IN, Pin.PULL_DOWN),
+        Pin(10, Pin.IN, Pin.PULL_DOWN),
+        Pin(9,  Pin.IN, Pin.PULL_DOWN))
+WEIGHT = (-2, -1, 0, 1, 2)
+
+# Motors
+LF = PWM(Pin(19)); LB = PWM(Pin(18))
+RF = PWM(Pin(17)); RB = PWM(Pin(16))
+for m in (LF, LB, RF, RB):
+    m.freq(5000)
+
+SERVO = Servo(pin_id=4)
+
+try:
+    LED = Pin("LED", Pin.OUT)   # blinks on every junction it counts
+except Exception:
+    LED = None
+
+
+def left(speed):
+    if speed >= 0:
+        LF.duty_u16(0); LB.duty_u16(speed)
+    else:
+        LF.duty_u16(-speed); LB.duty_u16(0)
+
+
+def right(speed):
+    if speed >= 0:
+        RF.duty_u16(0); RB.duty_u16(speed)
+    else:
+        RF.duty_u16(-speed); RB.duty_u16(0)
+
+
+def drive(l, r):
+    # If one wheel asks for more than 100%, shift BOTH down so the
+    # turning difference is kept instead of being clipped away.
+    hi = l if l > r else r
+    if hi > MAX:
+        l -= hi - MAX
+        r -= hi - MAX
+    low = -MAX if ALLOW_REVERSE else 0
+    l = max(low, min(MAX, l))
+    r = max(low, min(MAX, r))
+    left(int(l)); right(int(r))
+
+
+def brake():
+    for m in (LF, LB, RF, RB):
+        m.duty_u16(MAX)          # both inputs high = brake on most drivers
+    time.sleep_ms(300)
+    for m in (LF, LB, RF, RB):
+        m.duty_u16(0)
+
+
+def line_position(b, last):
+    # Groups touching black sensors into blobs and returns the centre of the
+    # blob closest to where the line was last time. This stops the robot
+    # jumping to the neighbouring tape in the S-bend. None = no line seen.
+    best = None
+    bestd = 99.0
+    i = 0
+    while i < 5:
+        if b[i]:
+            s = 0; n = 0; j = i
+            while j < 5 and b[j]:
+                s += WEIGHT[j]; n += 1; j += 1
+            p = s / n
+            d = abs(p - last)
+            if d < bestd:
+                bestd = d; best = p
+            i = j
+        else:
+            i += 1
+    return best
+
+
+# ------------------------- run -------------------------
+error = 0.0
+last_error = 0.0
+rate = 0.0
+junctions = 0
+in_black = True          # robot starts sitting on the START bar
+left_start = False
+now = time.ticks_ms()
+black_start = now
+last_black = now
+last_change = now
+t0 = now
+
+next_tick = time.ticks_us()
+while True:
+    now = time.ticks_ms()
+    b = (SENS[0].value() == 0, SENS[1].value() == 0, SENS[2].value() == 0,
+         SENS[3].value() == 0, SENS[4].value() == 0)
+    all_black = b[0] and b[1] and b[2] and b[3] and b[4]
+
+    # ---- junction / finish detection ----
+    if all_black:
+        last_black = now
+        if not in_black:
+            in_black = True
+            black_start = now
+            if left_start:
+                junctions += 1
+                if LED: LED.toggle()
+        if STOP_ENABLED and left_start and (
+                junctions > JUNCTIONS or
+                time.ticks_diff(now, black_start) > FINISH_HOLD_MS):
+            break
+    else:
+        if not left_start:
+            left_start = True
+            t0 = now                 # timer starts when it leaves the start bar
+        if in_black and time.ticks_diff(now, last_black) > DEBOUNCE_MS:
+            in_black = False
+
+    # ---- where is the line? ----
+    if all_black:
+        error = last_error           # junction: hold course, go straight through
+    else:
+        pos = line_position(b, last_error)
+        if pos is None:              # lost it: turn hard toward where it went
+            if last_error > 0:
+                error = LOST_ERROR
+            elif last_error < 0:
+                error = -LOST_ERROR
+            else:
+                error = 0.0
+        else:
+            error = pos
+
+    # ---- damping: speed the line is moving across the sensors ----
+    if error != last_error:
+        dt = max(time.ticks_diff(now, last_change), 5)
+        rate = (error - last_error) * 1000 / dt
+        last_change = now
+        last_error = error
+    else:
+        rate *= RATE_DECAY
+
+    correction = Kp * error + Kd * rate
+
+    # ---- fast when centred, slow when the line is off to the side ----
+    e = abs(error)
+    if e > 2:
+        e = 2
+    base = TOP_SPEED - (TOP_SPEED - CORNER_SPEED) * e / 2
+
+    drive(base + correction, base - correction)
+
+    # fixed loop rate so the damping behaves the same every run
+    next_tick = time.ticks_add(next_tick, LOOP_US)
+    wait = time.ticks_diff(next_tick, time.ticks_us())
+    if wait > 0:
+        time.sleep_us(wait)
+    else:
+        next_tick = time.ticks_us()
+
+brake()
+lap = time.ticks_diff(now, t0) / 1000
+print("Lap: %.2f s  junctions seen: %d" % (lap, junctions))
+try:
+    with open("laps.txt", "a") as f:
+        f.write("%.2f s, junctions %d\n" % (lap, junctions))
+except Exception:
+    pass
