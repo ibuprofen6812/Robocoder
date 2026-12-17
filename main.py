@@ -8,9 +8,9 @@ S2 = Pin(12, Pin.IN, Pin.PULL_DOWN)
 S3 = Pin(11, Pin.IN, Pin.PULL_DOWN)
 S4 = Pin(10, Pin.IN, Pin.PULL_DOWN)
 S5 = Pin(9, Pin.IN, Pin.PULL_DOWN)
-BASE_SPEED = 63500
+BASE_SPEED = 64500
 MAX_SPEED = 65535
-weight = [-2.0,-0.8,0,0.8,2.0]
+weight = [-2.0,-0.83,0,0.83,2.0]
 Kp = 26000
 Kd = 12000 
 error = 0
@@ -105,19 +105,19 @@ while True:
     if active:
         error = total/len(active)
     elif error > 0:
-        error = 4        # line lost: turn hard
+        error = 3        # line lost: turn hard
     elif error < 0:
-        error = -4
+        error = -3
     
     P = Kp * error
     D = Kd * (error - last_error)
     last_error = error
     correction = P + D 
 
-    speed = BASE_SPEED - 3000 * abs(error)
+    speed = BASE_SPEED - 3500 * abs(error)
     left(clamp(speed + correction))
     right(clamp(speed - correction))
-    time.sleep_ms (5)
+    time.sleep_us(2500)
 
 
 
