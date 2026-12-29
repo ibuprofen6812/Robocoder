@@ -47,7 +47,7 @@ CORNER_FROM = 1.84    # the 90 degree corner comes after this...
 CORNER_UNTIL = 2.53   # ...and junction 4 only counts after this
 
 # ---------------- timing and arm ----------------
-start_wait = 0        # SET TO 2500 FOR THE CHALLENGE
+start_wait = 2500        # SET TO 2500 FOR THE CHALLENGE
 start_gap = 250
 junction_gap = 500
 stop_delay = 300
