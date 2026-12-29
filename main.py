@@ -76,7 +76,7 @@ def run():
             for i in range(5):
                 if s[i] == 0:
                     total += weight[i]
-                error = total/black
+            error = total/black
 
             if s[4] == 0 and s[0] == 1: 
                     last_side = 1
